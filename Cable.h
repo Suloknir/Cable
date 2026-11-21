@@ -10,6 +10,7 @@
 
 #include <stddef.h>
 
+/// print_table():
 /// c - number of columns.
 /// r - number of rows.
 /// headers - array of strings that will be printed on the top of the table.
@@ -23,7 +24,6 @@
 int print_table(size_t c, size_t r, char *const headers[c], const char data_format[c], void *const *data);
 
 #endif // CABLE_H
-
 #ifdef CABLE_IMPLEMENTATION
 #undef CABLE_IMPLEMENTATION
 
@@ -39,8 +39,7 @@ int print_table(size_t c, size_t r, char *const headers[c], const char data_form
 // on error returns value < 0
 static ssize_t cable_get_max_col_width(size_t n, char data_type, const void *column_data)
 {
-    static char buffer[CABLE_MAX_COLUMN_WIDTH + 1
-];
+    static char buffer[CABLE_MAX_COLUMN_WIDTH + 1];
     size_t max_width = 0;
     for (size_t i = 0; i < n; i++)
     {
@@ -48,13 +47,14 @@ static ssize_t cable_get_max_col_width(size_t n, char data_type, const void *col
         switch (data_type)
         {
             case 'd':
-                str_length = snprintf(buffer, CABLE_MAX_COLUMN_WIDTH + 1
-                , "%d", ((int *)column_data)[i]);
+                str_length = snprintf(buffer, CABLE_MAX_COLUMN_WIDTH + 1, "%d", ((int *)column_data)[i]);
                 if (str_length >= CABLE_MAX_COLUMN_WIDTH)
                 {
-                
-                    fprintf(
-                        stderr, "Cable WARN: Data in row %zu exceeds max column width = %d\n", i + 1, CABLE_MAX_COLUMN_WIDTH);
+
+                    fprintf(stderr,
+                        "Cable WARN: Data in row %zu exceeds max column width = %d\n",
+                        i + 1,
+                        CABLE_MAX_COLUMN_WIDTH);
                     //
                     // str_length = CABLE_MAX_COLUMN_WIDTH - 1
                     //;
@@ -62,6 +62,10 @@ static ssize_t cable_get_max_col_width(size_t n, char data_type, const void *col
                 max_width = max_width >= (size_t)str_length ? max_width : str_length;
                 // printf("buffer='%s', length = %d\n", buffer, str_length);
                 break;
+            // case 's':
+            //     str_length = (int)strlen((const char*)column_data);
+
+            //     break;
             default:
                 fprintf(stderr, "Cable ERR: get_max_col_width() unsupported data type '%c'\n", data_type);
                 return -1;
@@ -89,42 +93,35 @@ static ssize_t cable_get_data_type_size(char data_type)
 // todo: add left / right alignment.
 static int cable_print_table_cell(int width, char data_type, const void *value)
 {
-    static char cell_string_buffer[CABLE_MAX_COLUMN_WIDTH + 1
-];
-    snprintf(cell_string_buffer, CABLE_MAX_COLUMN_WIDTH + 1
-    , "");
+    static char cell_string_buffer[CABLE_MAX_COLUMN_WIDTH + 1];
+    snprintf(cell_string_buffer, CABLE_MAX_COLUMN_WIDTH + 1, "");
 
     int length = 0;
     switch (data_type)
     {
         case 'd':
-            length = snprintf(cell_string_buffer, CABLE_MAX_COLUMN_WIDTH + 1
-            , "%d", *(int *)value);
+            length = snprintf(cell_string_buffer, CABLE_MAX_COLUMN_WIDTH + 1, "%d", *(int *)value);
             break;
         case 's':
-            length = snprintf(cell_string_buffer, CABLE_MAX_COLUMN_WIDTH + 1
-            , "%s", (const char *)value);
+            length = snprintf(cell_string_buffer, CABLE_MAX_COLUMN_WIDTH + 1, "%s", (const char *)value);
             break;
         default:
             fprintf(stderr, "Cable ERR: print_table_cell() unsupported data type '%c'\n", data_type);
             return -1;
     }
-    if (length >= CABLE_MAX_COLUMN_WIDTH + 1
-)
-        return printf("%.*s", CABLE_MAX_COLUMN_WIDTH, cell_string_buffer
-);
+    if (length >= CABLE_MAX_COLUMN_WIDTH + 1)
+        return printf(" %.*s ", CABLE_MAX_COLUMN_WIDTH, cell_string_buffer);
     if (width > CABLE_MAX_COLUMN_WIDTH)
-        return
- printf("%*s", CABLE_MAX_COLUMN_WIDTH, cell_string_buffer
-);
-    return printf("%*s", width, cell_string_buffer);
+        return printf(" %*s ", CABLE_MAX_COLUMN_WIDTH, cell_string_buffer);
+    return printf(" %*s ", width, cell_string_buffer);
 }
 
 int print_table(size_t c, size_t r, char *const headers[c], const char data_format[c], void *const *data)
 {
-    if (strlen(data_format) != c)
+    const size_t data_format_len = strlen(data_format);
+    if (data_format_len != c)
     {
-        fprintf(stderr, "Cable ERR: data_format length != number of columns\n");
+        fprintf(stderr, "Cable ERR: data_format length (%zu) != number of columns (%zu)\n", data_format_len, c);
         return EXIT_FAILURE;
     }
     size_t *column_widths = malloc(c * sizeof(size_t));
@@ -135,7 +132,9 @@ int print_table(size_t c, size_t r, char *const headers[c], const char data_form
     }
     for (size_t i = 0; i < c; i++)
     {
-        size_t max_width = strlen(headers[i]);
+        size_t max_width = 0;
+        if (headers)
+            max_width = strlen(headers[i]);
         ssize_t data_max_width = cable_get_max_col_width(r, data_format[i], data[i]);
         if (data_max_width < 0)
         {
@@ -147,16 +146,22 @@ int print_table(size_t c, size_t r, char *const headers[c], const char data_form
         column_widths[i] = max_width;
     }
     for (size_t i = 0; i < c; i++)
-        if (strlen(headers[i]) > CABLE_MAX_COLUMN_WIDTH)
-            fprintf
-    (stderr, "Cable WARN: Header '%s' exceeds max column width = %d\n", headers[i], CABLE_MAX_COLUMN_WIDTH);
-    for
- (size_t i = 0; i < c; i++)
+        if (headers && strlen(headers[i]) > CABLE_MAX_COLUMN_WIDTH)
+        {
+            fprintf(stderr, //
+                "Cable WARN: Header '%s' exceeds max column width = %d\n",
+                headers[i],
+                CABLE_MAX_COLUMN_WIDTH);
+        }
+    if (headers)
     {
-        putchar('|');
-        cable_print_table_cell((int)column_widths[i], 's', headers[i]);
+        for (size_t i = 0; i < c; i++)
+        {
+            putchar('|');
+            cable_print_table_cell((int)column_widths[i], 's', headers[i]);
+        }
+        printf("|\n");
     }
-    printf("|\n");
 
     for (size_t row = 0; row < r; row++)
     {
