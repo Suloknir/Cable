@@ -3,8 +3,6 @@
 
 // todo: fprint_table() that allows to print to a given stream
 // todo: add printf-like data_format format
-// todo: change print_table to variadic function and remove 'void **data' parameter
-// todo: add string data_type
 // todo: create macro for debugging that allows to show/hide error and/or warn messages
 //  (maybe one macro for errors and one macro for warnings)
 
@@ -18,11 +16,11 @@
 /// inside of the 'data'.
 /// data_format can be build as a combination of the following characters:
 /// d - int,
-/// s - string, //todo
+/// s - string,
 /// f - float, //todo
-/// e.g: "dffs" means that data points to 4 arrays of type (int[], float[], float[], char(*)[]).
+/// e.g: "dffs" means that arguments after data_format are arrays of type (int[], float[], float[], char(*)[]).
 /// returns 0 on succes
-int print_table(size_t cols, size_t rows, char *const headers[cols], const char data_format[cols], void *const *data);
+int print_table(size_t cols, size_t rows, char *const headers[cols], const char data_format[cols], ...);
 
 #endif // CABLE_H
 #ifdef CABLE_IMPLEMENTATION
@@ -35,6 +33,7 @@ int print_table(size_t cols, size_t rows, char *const headers[cols], const char 
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <stdarg.h>
 #include <sys/types.h>
 
 static size_t cable_get_max_col_width_int(size_t n, const int *column_data)
@@ -140,7 +139,7 @@ static int cable_print_table_cell(int width, char data_type, const void *value)
     return printf(" %-*s ", width, cell_string_buffer);
 }
 
-int print_table(size_t cols, size_t rows, char *const headers[cols], const char data_format[cols], void *const *data)
+int print_table(size_t cols, size_t rows, char *const headers[cols], const char data_format[cols], ...)
 {
     const size_t data_format_len = strlen(data_format);
     if (data_format_len != cols)
@@ -148,6 +147,15 @@ int print_table(size_t cols, size_t rows, char *const headers[cols], const char 
         fprintf(stderr, "Cable ERR: data_format length (%zu) != number of columns (%zu)\n", data_format_len, cols);
         return EXIT_FAILURE;
     }
+    void *data[cols];
+    va_list args;
+
+    va_start(args, data_format);
+    for (size_t i = 0; i < cols; i++)
+    {
+        data[i] = va_arg(args, void *);
+    }
+    va_end(args);
     size_t *column_widths = malloc(cols * sizeof(size_t));
     if (column_widths == NULL)
     {
